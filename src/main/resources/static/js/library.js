@@ -7,6 +7,7 @@ let eBooks;
 let eRecent;
 let eRecentBooks;
 let eSearch;
+let eScan;
 const ePagers = [];
 
 let page = 0;
@@ -151,7 +152,7 @@ function updateUrl() {
 function loadBooks() {
     const seq = ++loadSeq;
     const q = eSearch.value.trim();
-    ajax(`/api/v1/library?page=${page}&pageSize=${PAGE_SIZE}&q=${encodeURIComponent(q)}`)
+    return ajax(`/api/v1/library?page=${page}&pageSize=${PAGE_SIZE}&q=${encodeURIComponent(q)}`)
             .then(data => {
                 if (seq !== loadSeq) {
                     return;
@@ -196,7 +197,7 @@ function goToPage(targetPage) {
 function loadRecent() {
     const width = Math.round(window.innerWidth);
     const height = window.innerHeight;
-    ajax(`/api/v1/library/recent?deviceUuid=${deviceUuid}&width=${width}&height=${height}&limit=4`)
+    return ajax(`/api/v1/library/recent?deviceUuid=${deviceUuid}&width=${width}&height=${height}&limit=4`)
             .then(data => {
                 let html = '';
                 data.forEach(i => {
@@ -232,6 +233,68 @@ function initSearch() {
 
 }
 
+/**
+ * Переключает кнопку сканирования в состояние "выполняется" или обратно.
+ *
+ * @param {boolean} scanning выполняется ли сканирование
+ */
+function setScanning(scanning) {
+    eScan.disabled = scanning;
+    if (scanning) {
+        eScan.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+    } else {
+        eScan.textContent = '🔄';
+    }
+}
+
+/**
+ * Ожидает завершения сканирования библиотеки, опрашивая его состояние.
+ *
+ * @returns {Promise<void>}
+ */
+function waitScanComplete() {
+    return ajax('/api/v1/admin/library/scan')
+            .then(scanning => {
+                setScanning(scanning);
+                if (!scanning) {
+                    return;
+                }
+                return new Promise(resolve => setTimeout(resolve, 1000))
+                        .then(waitScanComplete);
+            });
+}
+
+function scanLibrary() {
+    setScanning(true);
+    ajax('/api/v1/admin/library/scan', {method: 'POST'})
+            .then(waitScanComplete)
+            .then(() => {
+                loadBooks();
+                loadRecent();
+            })
+            .catch(error => {
+                setScanning(false);
+                showError(error.message);
+            });
+}
+
+function initScan() {
+    eScan = document.getElementById('scan');
+    if (!eScan) {
+        return;
+    }
+    eScan.addEventListener('click', scanLibrary);
+    // если сканирование уже запущено (например, страница перезагружена), дожидаемся его
+    ajax('/api/v1/admin/library/scan')
+            .then(scanning => {
+                if (scanning) {
+                    scanLibrary();
+                }
+            })
+            .catch(() => {
+            });
+}
+
 function init() {
     eBooks = document.getElementById('books');
     eRecent = document.getElementById('recent');
@@ -252,6 +315,7 @@ function init() {
     loadBooks();
     loadRecent();
     initSearch();
+    initScan();
 }
 
 document.addEventListener("DOMContentLoaded", init);

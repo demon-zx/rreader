@@ -27,6 +27,10 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 @Order(1)
@@ -36,6 +40,13 @@ public class BookUploadService implements FirstRunService {
     private final BookService bookService;
     private final ProcessedFileService processedFileService;
     private final RenderFactory renderFactory;
+    private final AtomicBoolean scanning = new AtomicBoolean();
+    private final ReentrantLock processLock = new ReentrantLock();
+    private final ExecutorService scanExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "library-scan");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     public BookUploadService(
             DirectoryParameters directoryParameters,
@@ -67,7 +78,22 @@ public class BookUploadService implements FirstRunService {
         walk(path, this::process);
     }
 
+    /**
+     * Обрабатывает один файл. Блокировка не даёт сканированию библиотеки
+     * и наблюдателю файловой системы обрабатывать файлы одновременно.
+     *
+     * @param file файл книги
+     */
     public void process(Path file) {
+        processLock.lock();
+        try {
+            processFile(file);
+        } finally {
+            processLock.unlock();
+        }
+    }
+
+    private void processFile(Path file) {
         file = file.toAbsolutePath();
         log.info("Find file: {}", file);
         try {
@@ -169,10 +195,44 @@ public class BookUploadService implements FirstRunService {
                 .toInstant();
     }
 
+    /**
+     * Признак выполняющегося в данный момент сканирования каталога книг.
+     */
+    public boolean isScanning() {
+        return scanning.get();
+    }
+
+    /**
+     * Запускает полное сканирование каталога книг в фоновом потоке.
+     *
+     * @return {@code false}, если сканирование уже выполняется
+     */
+    public boolean scanAsync() {
+        if (!scanning.compareAndSet(false, true)) {
+            log.info("Scan books is already running.");
+            return false;
+        }
+        try {
+            scanExecutor.submit(this::scan);
+        } catch (RuntimeException e) {
+            scanning.set(false);
+            throw e;
+        }
+        return true;
+    }
+
+    private void scan() {
+        log.info("Start scan books...");
+        try {
+            walk(pathBooks, this::process);
+            log.info("Stop all scan books.");
+        } finally {
+            scanning.set(false);
+        }
+    }
+
     @Override
     public void firstRun() {
-        log.info("Start scan books...");
-        walk(pathBooks, file -> process(file));
-        log.info("Stop all scan books.");
+        scanAsync();
     }
 }
