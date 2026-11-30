@@ -64,6 +64,8 @@ public class BookUploadService implements FirstRunService {
         log.info("Scanning books in {}.", path);
         try (var filesStream = Files.walk(path)) {
             List<Path> files = filesStream.filter(Files::isRegularFile)
+                    // скрытые файлы — незавершённые загрузки и служебные файлы
+                    .filter(file -> !isHidden(file))
                     .toList();
             for (Path file : files) {
                 fileConsumer.accept(file);
@@ -95,6 +97,10 @@ public class BookUploadService implements FirstRunService {
 
     private void processFile(Path file) {
         file = file.toAbsolutePath();
+        if (isHidden(file)) {
+            log.debug("Skip hidden file: {}", file);
+            return;
+        }
         log.info("Find file: {}", file);
         try {
             if (!processedFileService.isChanged(file)) {
@@ -131,9 +137,46 @@ public class BookUploadService implements FirstRunService {
     private void processArchive(Path archive) throws IOException {
         log.info("Scan archive.");
         try (var fs = FileSystems.newFileSystem(archive)) {
-            walk(fs.getPath("/"), file -> register(file));
+            if (fs == null) {
+                throw new IOException("Unsupported archive: " + archive);
+            }
+            walk(fs.getPath("/"), file -> {
+                if (isSupported(file)) {
+                    register(file);
+                }
+            });
         }
         log.info("Scan archive complete.");
+    }
+
+    private static boolean isHidden(Path file) {
+        Path name = file.getFileName();
+        return name != null && name.toString()
+                .startsWith(".");
+    }
+
+    private boolean isSupported(Path file) {
+        String type = getType(file.getFileName());
+        return StringUtils.isNotBlank(type) && renderFactory.supports(type);
+    }
+
+    /**
+     * Обрабатывает добавленный файл и возвращает зарегистрированные по нему книги.
+     * Для архива это все книги внутри него.
+     *
+     * @param file файл книги
+     */
+    public List<Book> processAndGet(Path file) throws IOException {
+        Path absolute = file.toAbsolutePath();
+        process(absolute);
+        List<Book> books = bookService.findByUriContaining(
+                absolute.toUri()
+                        .toString()
+        );
+        if (books.isEmpty()) {
+            throw new IOException("Не удалось зарегистрировать книгу: " + absolute);
+        }
+        return books;
     }
 
     private void register(Path file) throws IOException {

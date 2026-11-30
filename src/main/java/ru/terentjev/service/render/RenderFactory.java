@@ -24,6 +24,22 @@ public class RenderFactory {
         return render;
     }
 
+    /**
+     * Проверяет, поддерживается ли формат файла.
+     *
+     * @param type расширение без точки
+     */
+    public boolean supports(String type) {
+        return renders.containsKey(type);
+    }
+
+    /**
+     * Поддерживаемые форматы книг.
+     */
+    public List<String> types() {
+        return List.copyOf(renders.keySet());
+    }
+
     public List<String> settingsDefinitions(String type) {
         Render render = renders.get(type);
         if (render == null) {

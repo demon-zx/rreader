@@ -8,6 +8,7 @@ import org.springframework.data.relational.core.query.Criteria;
 import org.springframework.data.relational.core.query.Query;
 import ru.terentjev.repository.model.BookEntity;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -35,6 +36,34 @@ public class BookRepositorySearchImpl implements BookRepositorySearch {
                 .or("sequenceName")
                 .like(like)
                 .ignoreCase(true);
+        Query query = Query.query(criteria);
+        long total = template.count(query, BookEntity.class);
+        List<BookEntity> content = template.findAll(query.with(pageable), BookEntity.class);
+        return new PageImpl<>(content, pageable, total);
+    }
+
+    @Override
+    public Page<BookEntity> searchAnyTitle(Collection<String> terms, Pageable pageable) {
+        return searchAny("title", terms, pageable);
+    }
+
+    @Override
+    public Page<BookEntity> searchAnyAuthor(Collection<String> terms, Pageable pageable) {
+        return searchAny("author", terms, pageable);
+    }
+
+    private Page<BookEntity> searchAny(String column, Collection<String> terms, Pageable pageable) {
+        if (terms.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        Criteria criteria = null;
+        for (String term : terms) {
+            String like = "%" + term + "%";
+            Criteria part = Criteria.where(column)
+                    .like(like)
+                    .ignoreCase(true);
+            criteria = criteria == null ? part : criteria.or(part);
+        }
         Query query = Query.query(criteria);
         long total = template.count(query, BookEntity.class);
         List<BookEntity> content = template.findAll(query.with(pageable), BookEntity.class);

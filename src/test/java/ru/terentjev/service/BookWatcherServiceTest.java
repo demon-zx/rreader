@@ -49,7 +49,8 @@ class BookWatcherServiceTest {
         DirectoryParameters directories = new DirectoryParameters(
                 tempDir.resolve("config"),
                 tempDir.resolve("books"),
-                tempDir.resolve("pages")
+                tempDir.resolve("pages"),
+                tempDir.resolve("temp")
         );
         books = directories.books();
         service = new BookWatcherService(

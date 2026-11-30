@@ -15,8 +15,12 @@ import ru.terentjev.service.model.Page;
 
 import java.net.URI;
 import java.text.MessageFormat;
+import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -131,6 +135,101 @@ public class BookService {
 
     public long count() {
         return repository.count();
+    }
+
+    /**
+     * Ищет книги, похожие на загружаемую. Сначала подбираются кандидаты по отдельным
+     * словам названия, затем они сортируются по близости названия. Если по названию
+     * ничего не найдено, выполняется поиск по автору.
+     *
+     * @param title  название загружаемой книги
+     * @param author автор загружаемой книги
+     * @param limit  максимальное количество результатов
+     */
+    public List<Book> findSimilar(String title, String author, int limit) {
+        int size = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE);
+        String normalized = normalize(title);
+        List<String> titleTerms = terms(title);
+        if (titleTerms.isEmpty()) {
+            if (normalized.isEmpty()) {
+                return List.of();
+            }
+            titleTerms = List.of(normalized);
+        }
+        List<String> terms = List.copyOf(titleTerms);
+        Pageable pageable = PageRequest.of(
+                0,
+                Math.min(size * 5, MAX_PAGE_SIZE),
+                Sort.by("title")
+                        .ascending()
+        );
+        List<Book> candidates = candidates(terms, pageable);
+        if (candidates.isEmpty() && StringUtils.isNotBlank(author)) {
+            List<String> authorTerms = terms(author);
+            if (!authorTerms.isEmpty()) {
+                candidates = repository.searchAnyAuthor(authorTerms, pageable)
+                        .stream()
+                        .map(BookMapper.mapper::from)
+                        .toList();
+            }
+        }
+        return candidates.stream()
+                .sorted(
+                        Comparator.comparingInt(
+                                (Book book) -> similarity(book, normalized, terms)
+                        )
+                                .reversed()
+                                .thenComparing(Book::getTitle, String.CASE_INSENSITIVE_ORDER)
+                )
+                .limit(size)
+                .toList();
+    }
+
+    private List<Book> candidates(List<String> terms, Pageable pageable) {
+        return repository.searchAnyTitle(terms, pageable)
+                .stream()
+                .map(BookMapper.mapper::from)
+                .toList();
+    }
+
+    /**
+     * Приводит название к нижнему регистру и оставляет только буквы и цифры.
+     */
+    private static String normalize(String value) {
+        if (value == null) {
+            return "";
+        }
+        String lower = value.toLowerCase(Locale.ROOT)
+                .replace('ё', 'е');
+        return Normalizer.normalize(lower, Normalizer.Form.NFC)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim()
+                .replaceAll("\\s+", " ");
+    }
+
+    private static List<String> terms(String value) {
+        return Arrays.stream(normalize(value).split(" "))
+                .filter(term -> term.length() >= 3)
+                .distinct()
+                .limit(6)
+                .toList();
+    }
+
+    private static int similarity(Book book, String normalizedTitle, List<String> terms) {
+        String candidate = normalize(book.getTitle());
+        if (candidate.equals(normalizedTitle)) {
+            return 1000;
+        }
+        if (candidate.startsWith(normalizedTitle)) {
+            return 700;
+        }
+        if (candidate.contains(normalizedTitle)) {
+            return 500;
+        }
+        long shared = terms.stream()
+                .filter(candidate::contains)
+                .count();
+        return (int) (shared * 100 / terms.size());
     }
 
     public Page<Book> findAll(String q, int page, int pageSize) throws InvalidArgumentException {

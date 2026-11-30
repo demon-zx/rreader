@@ -1,6 +1,7 @@
 package ru.terentjev.repository;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -122,6 +123,56 @@ class BookRepositorySearchTest {
                 .map(BookEntity::author)
                 .toList();
         assertIterableEquals(List.of("Arthur Clarke", "Isaac Asimov"), authors);
+    }
+
+    @Test
+    @DisplayName("Ищет по любому термину названия без учёта регистра")
+    void searchAnyTitleMatchesAnyTermIgnoringCase() {
+        // act
+        Page<BookEntity> result = repository.searchAnyTitle(
+                List.of("foundation", "andromeda"),
+                PageRequest.of(0, 10)
+        );
+        // assert
+        assertEquals(2, result.getTotalElements());
+        assertIterableEquals(
+                List.of("Andromeda", "Foundation"),
+                result.getContent()
+                        .stream()
+                        .map(BookEntity::title)
+                        .sorted()
+                        .toList()
+        );
+    }
+
+    @Test
+    @DisplayName("Возвращает пустой результат без терминов")
+    void searchAnyTitleReturnsEmptyWithoutTerms() {
+        // act
+        Page<BookEntity> result = repository.searchAnyTitle(List.of(), PageRequest.of(0, 10));
+        // assert
+        assertTrue(
+                result.getContent()
+                        .isEmpty()
+        );
+        assertEquals(0, result.getTotalElements());
+    }
+
+    @Test
+    @DisplayName("Ищет по любому термину автора без учёта регистра")
+    void searchAnyAuthorMatchesAnyTermIgnoringCase() {
+        // act
+        Page<BookEntity> result = repository.searchAnyAuthor(
+                List.of("asimov", "clarke"),
+                PageRequest.of(0, 10)
+        );
+        // assert
+        assertEquals(2, result.getTotalElements());
+        assertTrue(
+                result.getContent()
+                        .stream()
+                        .noneMatch(book -> "Ivan Efremov".equals(book.author()))
+        );
     }
 
     @Test

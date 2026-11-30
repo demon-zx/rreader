@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <title>RReader — загрузка книги</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <link rel="icon" type="image/x-icon" th:href="@{/favicon.ico}">
+    <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
+    <!-- Bootstrap 5 CSS -->
+    <link th:href="@{/webjars/bootstrap/css/bootstrap.min.css}" rel="stylesheet">
+    <link th:href="@{/css/upload.css}" rel="stylesheet">
+</head>
+
+<body>
+<script defer th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+<script defer type="module" th:src="@{/js/upload.js}"></script>
+
+<div class="container">
+    <div class="row">
+        <div class="col-12 mb-1 d-flex justify-content-between align-items-center">
+            <h1>Загрузка книги</h1>
+            <a th:href="@{/}" class="btn btn-outline-secondary" title="В библиотеку">⬅️</a>
+        </div>
+    </div>
+
+    <div id="alert" class="alert d-none" role="alert"></div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card form-card mb-2">
+                <div class="card-body">
+                    <label for="file" class="form-label">Файл книги</label>
+                    <input id="file" class="form-control" type="file" th:accept="${formatsAccept}">
+                    <div class="form-text">
+                        Поддерживаются:
+                        <span th:each="format, iter : ${formats}">
+                            <span class="badge text-bg-secondary" th:text="${format}">FB2</span>
+                        </span>
+                    </div>
+                    <div id="uploading" class="uploading text-body-secondary mt-2 d-none">
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        Загрузка файла…
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="preview" class="row d-none">
+        <div class="col-12">
+            <div class="card form-card mb-2">
+                <div class="card-body">
+                    <h5 class="card-title">Метаданные</h5>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-3">Файл</dt>
+                        <dd class="col-sm-9 text-break" id="file-name"></dd>
+                        <dt class="col-sm-3">Формат</dt>
+                        <dd class="col-sm-9"><span class="badge text-bg-secondary" id="book-type"></span></dd>
+                        <dt class="col-sm-3">Название</dt>
+                        <dd class="col-sm-9" id="book-title"></dd>
+                        <dt class="col-sm-3">Автор</dt>
+                        <dd class="col-sm-9" id="book-author"></dd>
+                        <dt class="col-sm-3" id="sequence-label">Серия</dt>
+                        <dd class="col-sm-9" id="book-sequence"></dd>
+                        <dt class="col-sm-3" id="size-label">Размер</dt>
+                        <dd class="col-sm-9" id="book-size"></dd>
+                        <dt class="col-sm-3 d-none" id="archive-label">В архиве</dt>
+                        <dd class="col-sm-9 d-none" id="archive-count"></dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card form-card mb-2">
+                <div class="card-body">
+                    <h5 class="card-title">Похожие книги в библиотеке</h5>
+                    <div id="similar" class="list-group"></div>
+                </div>
+            </div>
+
+            <div class="card form-card mb-2">
+                <div class="card-body">
+                    <label for="folder" class="form-label">Подпапка</label>
+                    <input id="folder" class="form-control" type="text" list="folders"
+                           placeholder="Например: Азимов" autocomplete="off">
+                    <datalist id="folders"></datalist>
+                    <div class="form-text">Можно оставить пустым — книга будет добавлена в корень библиотеки.</div>
+                    <div class="d-flex gap-1 mt-3">
+                        <button id="add" type="button" class="btn btn-primary">Добавить в библиотеку</button>
+                        <button id="cancel" type="button" class="btn btn-outline-secondary">Отмена</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="success" class="row d-none">
+        <div class="col-12">
+            <div class="card form-card mb-2">
+                <div class="card-body">
+                    <h5 class="card-title text-success">Готово</h5>
+                    <div id="success-message"></div>
+                    <div class="d-flex gap-1 mt-3">
+                        <a th:href="@{/}" class="btn btn-primary">В библиотеку</a>
+                        <button id="next" type="button" class="btn btn-outline-secondary">Загрузить ещё</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

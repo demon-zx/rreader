@@ -8,6 +8,10 @@ application:
         books: ./books
         config: ./config
         pages: ./pages
+    upload:
+        # Интервал очистки временных файлов незавершённых загрузок.
+        # По умолчанию 1 час; формат — число с единицей (ms, s, m, h, d) или ISO-8601 (PT1H).
+        cleanup-interval: 1h
     cache:
         cleanup:
             enabled: true
@@ -42,6 +46,10 @@ spring:
         max-wait-millis: 20000
     liquibase:
         change-log: classpath:/db/changelog/master.xml
+    servlet:
+        multipart:
+            max-file-size: 512MB
+            max-request-size: 512MB
 
 springdoc:
     swagger-ui:

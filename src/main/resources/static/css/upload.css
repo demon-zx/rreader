@@ -1,0 +1,17 @@
+.form-card {
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.uploading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.similar-title {
+    text-decoration: none;
+}
+
+.similar-title:hover {
+    text-decoration: underline;
+}

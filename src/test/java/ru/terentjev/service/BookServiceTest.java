@@ -1,5 +1,6 @@
 package ru.terentjev.service;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -115,6 +116,57 @@ class BookServiceTest {
         assertEquals(
                 List.of("Foundation"),
                 titles(result)
+        );
+    }
+
+    @Test
+    @DisplayName("Ставит точное совпадение названия первым")
+    void findSimilarRanksExactTitleFirst() {
+        repository.save(book("Foundation", "Isaac Asimov"));
+        repository.save(book("Foundation and Empire", "Isaac Asimov"));
+        repository.save(book("Rendezvous", "Arthur Clarke"));
+        // act
+        List<Book> similar = bookService.findSimilar("Foundation", null, 10);
+        // assert
+        assertEquals(
+                "Foundation",
+                similar.get(0)
+                        .getTitle()
+        );
+        assertEquals(
+                2,
+                similar.size()
+        );
+        assertTrue(
+                similar.stream()
+                        .noneMatch(book -> "Rendezvous".equals(book.getTitle()))
+        );
+    }
+
+    @Test
+    @DisplayName("Ищет похожие книги по автору, если по названию ничего не найдено")
+    void findSimilarFallsBackToAuthor() {
+        repository.save(book("Foundation", "Isaac Asimov"));
+        repository.save(book("Rendezvous", "Arthur Clarke"));
+        // act
+        List<Book> similar = bookService.findSimilar("Unknown", "Asimov", 10);
+        // assert
+        assertEquals(
+                "Foundation",
+                similar.get(0)
+                        .getTitle()
+        );
+    }
+
+    @Test
+    @DisplayName("Возвращает пустой список без названия")
+    void findSimilarReturnsEmptyWithoutTitle() {
+        repository.save(book("Foundation", "Isaac Asimov"));
+        // act
+        List<Book> similar = bookService.findSimilar(null, "Asimov", 10);
+        // assert
+        assertTrue(
+                similar.isEmpty()
         );
     }
 

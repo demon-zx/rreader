@@ -23,6 +23,8 @@
         <div class="col-12 mb-1 d-flex justify-content-between align-items-center">
             <h1>Remote Reader</h1>
             <div class="d-flex align-items-center gap-1">
+                <a th:href="@{/upload}" class="btn btn-outline-secondary"
+                   title="Загрузить книгу" th:if="${admin}">⬆️</a>
                 <button type="button" id="scan" class="btn btn-outline-secondary"
                         title="Сканировать библиотеку" th:if="${admin}">🔄</button>
                 <a th:href="@{/settings}" class="btn btn-outline-secondary" title="Settings">⚙️</a>

@@ -35,7 +35,8 @@ class PageCacheCleanerServiceTest {
                 new DirectoryParameters(
                         tempDir.resolve("config"),
                         tempDir.resolve("books"),
-                        tempDir.resolve("pages")
+                        tempDir.resolve("pages"),
+                        tempDir.resolve("temp")
                 ),
                 clock
         );
